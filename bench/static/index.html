@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirdain Test Bench</title>
+<style>
+@font-face{font-family:Aileron;font-weight:400;font-display:swap;src:url(/static/aileron-400.woff2) format("woff2")}
+@font-face{font-family:Aileron;font-weight:600;font-display:swap;src:url(/static/aileron-600.woff2) format("woff2")}
+@font-face{font-family:Aileron;font-weight:700;font-display:swap;src:url(/static/aileron-700.woff2) format("woff2")}
+:root{
+  --bg:#010305; --surface:#0a0e11; --raised:#172429; --line:#29383f; --line-strong:#587180;
+  --text:#e7eef4; --muted:#c2d1dd; --pink:#e967c8; --pink-hover:#f18bd8; --pink-light:#f2b1e2;
+  --blue:#5e98d7; --danger:#ffb1bb; --success:#a6d9bd;
+  --grad:linear-gradient(105deg,#f18bd8 0%,#ddbbdf 48%,#86b5de 100%);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--text);font:17px/1.45 Aileron,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
+header{height:80px;flex:none;display:flex;align-items:center;gap:14px;padding:0 32px}
+.brand{display:flex;align-items:center;gap:10px;font-size:25px;font-weight:600;letter-spacing:-.8px}
+.brand img{width:30px;height:30px;display:block}
+.sep{width:1px;height:18px;background:var(--line-strong)}
+.kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.status{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--line-strong)}
+.dot.ok{background:var(--success)} .dot.bad{background:var(--danger)} .dot.wait{background:var(--pink-light)}
+button{font:inherit;cursor:pointer}
+#estop{background:var(--danger);color:var(--bg);border:0;border-radius:3px;padding:12px 20px;font-weight:600;font-size:16px}
+#estop:hover{background:#ffc9d0}
+#banner{margin:0 32px 8px;padding:14px 18px;border:1px solid var(--pink);border-radius:6px;background:var(--surface);font-size:16px;color:var(--muted)}
+#bannerMsg{white-space:pre-wrap}
+#banner.bad{border-color:var(--danger)}
+
+.stage{flex:1;display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px 32px;min-height:520px;
+  background:url(/static/gantry.webp) center/auto min(74%,500px) no-repeat}
+.panel{width:330px;flex:none;padding:24px;border:1px solid var(--line);border-radius:6px;background:rgba(10,14,17,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#temp{margin-top:10px;font-size:78px;line-height:1;font-weight:600;letter-spacing:-3.4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#temp small{font-size:24px;letter-spacing:0;font-weight:400;color:var(--muted);margin-left:6px}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+#meta{margin-top:8px;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+#chartWrap{height:40px;margin:14px 0 16px}
+canvas{width:100%;height:100%;display:block}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.row{display:flex;align-items:center;gap:8px}
+.gap{margin-top:10px}
+.btn{background:transparent;color:var(--text);border:1px solid var(--line-strong);border-radius:3px;padding:11px 14px;font-weight:600;font-size:16px;line-height:1.2}
+.btn:hover:not(:disabled){border-color:var(--text)}
+.btn.pri{background:var(--pink);border-color:var(--pink);color:var(--bg)}
+.btn.pri:hover:not(:disabled){background:var(--pink-hover);border-color:var(--pink-hover)}
+.btn.on{border-color:var(--pink);color:var(--pink-light)}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.btn.grow{flex:1}
+input,select{font:inherit;font-size:16px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:10px 11px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--pink);outline-offset:1px}
+input::placeholder{color:var(--line-strong)}
+.field{display:grid;grid-template-columns:84px 1fr 46px;align-items:center;gap:8px;margin-top:10px;font-size:15px;color:var(--muted)}
+.field:first-of-type{margin-top:14px}
+#flow{margin-top:6px;font-size:14px;color:var(--muted);text-align:right;min-height:20px;font-variant-numeric:tabular-nums}
+#afterRow{margin-top:14px;padding:12px;border:1px solid var(--pink);border-radius:3px;font-size:15px;color:var(--muted)}
+#afterRow .field{margin-top:8px;grid-template-columns:84px 1fr 46px}
+#extNote{margin-top:12px;font-size:14px;color:var(--muted);min-height:20px}
+#result{margin-top:8px;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+#result b{display:block;font-size:34px;line-height:1.1;letter-spacing:-1px;font-weight:600;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+details.tools{flex:none;margin:0 32px 28px}
+details.tools>summary{cursor:pointer;list-style:none;display:inline-block;padding:8px 0}
+details.tools>summary::-webkit-details-marker{display:none}
+.toolbox{margin-top:10px;padding:22px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:15px}
+.tool{padding:14px 0;border-top:1px solid var(--line)}
+.tool:first-child{border-top:0;padding-top:0}
+.tool h3{margin:0 0 10px;font-size:15px;font-weight:600}
+.tool .row{flex-wrap:wrap}
+.tool input,.tool select{width:auto} .tool input[type=number]{width:110px}
+.out{margin-top:8px;font-size:14px;color:var(--muted);white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:400}
+th:first-child,td:first-child{text-align:left}
+#log{font:12px/1.55 ui-monospace,Menlo,monospace;height:170px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:10px;white-space:pre-wrap;color:var(--muted)}
+#log .err{color:var(--danger)} #log .cmd{color:var(--pink-light)}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:none;z-index:9;max-width:90vw;padding:12px 18px;border-radius:3px;font-size:16px;background:var(--raised);border:1px solid var(--line-strong);color:var(--text)}
+#toast.bad{background:var(--danger);border-color:var(--danger);color:var(--bg)}
+.hide{display:none !important}
+.muted{color:var(--muted)} .small{font-size:14px}
+
+@media (max-width:880px){
+  header{padding:0 18px;gap:10px} .sep,.kickerTop{display:none}
+  .stage{flex-direction:column;align-items:stretch;padding:calc(46vw + 12px) 18px 18px;background-size:170% auto;background-position:center 8px}
+  .panel{width:auto}
+  #banner,details.tools{margin-left:18px;margin-right:18px}
+}
+
+/* --- bare layout: controls sit under the hotend, no panels --- */
+header{justify-content:space-between}
+.status{margin-left:0}
+.stage{--img:min(46vh,400px);flex-direction:column;justify-content:flex-start;align-items:center;gap:0;min-height:0;
+  padding:calc(var(--img) * .9 + 10px) 24px 40px;background-size:auto var(--img);background-position:center 10px}
+#temp{margin-top:0;font-size:64px;letter-spacing:-2.8px}
+#temp small{font-size:22px}
+#meta{margin-top:4px;min-height:22px}
+.line{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 14px;margin-top:16px}
+.f{display:flex;align-items:center;gap:7px;font-size:15px;color:var(--muted)}
+.f input{width:84px;background:transparent;text-align:center;padding:9px 6px}
+#afterRow{border:0;padding:0;color:var(--pink-light)}
+#extNote{text-align:center;min-height:0;margin-top:14px}
+#result{text-align:center;max-width:640px}
+#tools{margin:0 32px 28px}
+#tools>#estop,#tools>#flow,#tools>#presets,#tools>#chartWrap{display:none}
+@media (max-width:880px){ .stage{--img:44vw;padding:calc(var(--img) * .9 + 10px) 16px 30px;background-size:auto var(--img);background-position:center 10px} #tools{margin:0 16px 20px} }
+
+/* --- split layout: heat left, extruder right, hairline between --- */
+.split{display:grid;grid-template-columns:1fr 1fr;align-items:center;width:min(820px,100%)}
+.col{display:flex;flex-direction:column;align-items:center;padding:6px 44px}
+.col + .col{border-left:1px solid rgba(231,238,244,.12)}
+#temp{font-size:50px;letter-spacing:-2px;font-weight:600}
+#temp small{font-size:19px;margin-left:4px}
+#meta{font-size:14px;min-height:20px;margin-top:2px}
+.line{gap:10px 12px;margin-top:14px;align-items:flex-end}
+.col .line:first-child{margin-top:0}
+.f{flex-direction:column;align-items:flex-start;gap:6px;font-size:12px;letter-spacing:.02em;color:var(--muted)}
+.f input{width:92px;height:42px;padding:0 8px;text-align:center;font-size:17px;background:rgba(231,238,244,.05);border:1px solid rgba(231,238,244,.12);border-radius:10px;transition:border-color .15s,background .15s}
+.f input:hover{border-color:rgba(231,238,244,.28)}
+.f input:focus{outline:none;border-color:var(--pink);background:rgba(231,238,244,.08)}
+.btn{height:42px;padding:0 20px;border-radius:10px;font-size:16px;font-weight:600;border:1px solid rgba(231,238,244,.18);background:rgba(231,238,244,.05);transition:background .15s,border-color .15s,opacity .15s}
+.btn:hover:not(:disabled){background:rgba(231,238,244,.1);border-color:rgba(231,238,244,.3)}
+.btn.pri{background:var(--pink);border-color:var(--pink)}
+.btn.pri:hover:not(:disabled){background:var(--pink-hover);border-color:var(--pink-hover)}
+.status{font-size:14px;letter-spacing:.01em}
+.status .dot{display:none}
+#afterRow{margin-top:22px;align-items:flex-end}
+#afterRow #afterText{font-size:14px;padding-bottom:11px}
+#extNote{font-size:13px;margin-top:18px;opacity:.75}
+/* --- no browser-default controls: plain number fields without spinner arrows --- */
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+select{-webkit-appearance:none;appearance:none}
+button,input,select{-webkit-tap-highlight-color:transparent}
+.icon{width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:10px;background:transparent;color:var(--muted);opacity:.55;transition:opacity .15s,color .15s,background .15s}
+.icon:hover:not(:disabled){opacity:1;color:#86b5de;background:rgba(134,181,222,.10)}
+.icon:disabled{opacity:.2;cursor:not-allowed}
+/* --- soft red glow at the nozzle while the heater is on --- */
+.stage{position:relative}
+.stage::before{content:"";position:absolute;left:50%;top:calc(10px + var(--img) * .74);width:calc(var(--img) * .62);height:calc(var(--img) * .62);
+  transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1.2s ease;
+  background:radial-gradient(circle,rgba(255,72,48,.42) 0%,rgba(255,72,48,.16) 34%,rgba(255,72,48,0) 68%)}
+.stage.heating::before{opacity:1}
+.split,#afterRow,#result{position:relative;z-index:1}
+.col{transition:border-color 1.2s ease,box-shadow 1.2s ease}
+.stage.heating .col:first-child{border-color:rgba(255,96,72,.34);box-shadow:0 0 44px rgba(255,72,48,.10)}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes ember{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.08)}}
+  .stage.heating::before{animation:ember 3.6s ease-in-out infinite}
+}
+/* --- panels back: bordered glass cards, no divider line, no note --- */
+.split{gap:18px;align-items:stretch;width:min(860px,100%)}
+.col{justify-content:center;padding:26px 30px;border:1px solid var(--line);border-radius:14px;background:rgba(10,14,17,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.col + .col{border-left:1px solid var(--line)}
+#extNote{display:none}
+/* --- one centred cluster: temperature right under the nozzle, controls in a single row, no cards --- */
+.stage{padding-top:calc(var(--img) * .82 + 10px)}
+#temp{position:relative;z-index:1;font-size:46px;letter-spacing:-1.8px}
+#meta{position:relative;z-index:1}
+.bar{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:20px 44px;margin-top:26px}
+.grp{display:flex;align-items:flex-end;gap:10px}
+/* --- heat drawn inside the hot zone only: clipped to the hotend's own silhouette in the photo --- */
+.stage::before{display:none}
+#heat{position:absolute;left:50%;top:calc(10px + var(--img) * .598);width:calc(var(--img) * .128);height:calc(var(--img) * .219);
+  transform:translateX(-50%);pointer-events:none;mix-blend-mode:screen;
+  -webkit-mask:url(/static/gantry.webp) calc(var(--img) * -1.719) calc(var(--img) * -.598) / calc(var(--img) * 3.5663) var(--img) no-repeat;
+          mask:url(/static/gantry.webp) calc(var(--img) * -1.719) calc(var(--img) * -.598) / calc(var(--img) * 3.5663) var(--img) no-repeat}
+#heat i{position:absolute;inset:0;transition:opacity 1.4s ease}
+#heat .h1{opacity:var(--hr,0);background:linear-gradient(to top,rgba(255,64,28,1) 0%,rgba(255,44,24,.92) 40%,rgba(214,26,24,.6) 74%,rgba(150,18,20,0) 100%)}
+#heat .h2{opacity:var(--hc,0);background:linear-gradient(to top,#fff7d6 0%,#ffd98a 6%,#ffa544 20%,rgba(255,112,40,.62) 42%,rgba(255,80,30,0) 70%)}
+#heat .h3{opacity:0;background:linear-gradient(to top,rgba(255,230,170,0) 0%,rgba(255,226,160,.55) 50%,rgba(255,230,170,0) 100%) 0 140% / 100% 46% no-repeat}
+@media (prefers-reduced-motion:no-preference){
+  @keyframes breathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.28)}}
+  @keyframes rise{0%{background-position:0 140%}100%{background-position:0 -60%}}
+  .stage.heating #heat{animation:breathe 2.8s ease-in-out infinite}
+  .stage.heating #heat .h3{opacity:var(--hr,0);animation:rise 2.4s linear infinite}
+}
+@media (max-width:760px){ .split{grid-template-columns:1fr} .col{padding:6px 0} .col{padding:22px 18px} .col + .col{border-top:1px solid var(--line);margin-top:0} }
+
+/* --- original style again: glass panels left and right of the toolhead, current content, neutral buttons --- */
+.stage{padding-top:calc(var(--img) * .9 + 26px);min-height:calc(var(--img) + 150px)}
+.bar{position:static;margin:0;gap:0}
+.grp{position:absolute;z-index:1;top:calc(10px + var(--img) * .5);transform:translateY(-50%);width:290px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 10px;
+  padding:24px;border:1px solid var(--line);border-radius:6px;background:rgba(10,14,17,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.grp{top:calc(10px + var(--img) * .74)}
+.grp:first-child{left:max(24px,calc(50% - 500px))} .grp:last-child{right:max(24px,calc(50% - 500px))}
+.grp .f{flex:1 1 100%;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;font-size:15px;letter-spacing:0;color:var(--muted)}
+.grp .f input{width:124px;height:42px;border-radius:3px;background:var(--bg);border:1px solid var(--line);font-size:16px}
+.grp .f input:hover{border-color:var(--line-strong)}
+.grp .f input:focus{outline:none;border-color:var(--pink);background:var(--bg)}
+.grp .btn{flex:1}
+.btn{height:42px;border-radius:3px;background:transparent;border:1px solid var(--line-strong);color:var(--text)}
+.btn:hover:not(:disabled){background:transparent;border-color:var(--text)}
+.btn.pri{background:var(--pink);border-color:var(--pink);color:var(--bg)}
+.btn.pri:hover:not(:disabled){background:var(--pink-hover);border-color:var(--pink-hover)}
+.icon{border-radius:3px;flex:none}
+input:focus,select:focus,button:focus-visible{outline-color:var(--pink)}
+#afterRow{border:0}
+@media (max-width:1040px){
+  .bar{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:26px}
+  .grp{position:static;transform:none;width:min(340px,100%)}
+}
+
+/* --- denser panels with a few extra settings --- */
+.grp{width:250px;padding:16px;gap:8px 8px}
+.grp .f{font-size:13px;gap:10px}
+.grp .f input{width:104px;height:34px;font-size:14px;padding:0 6px}
+.grp .btn{height:34px;font-size:14px;padding:0 12px}
+.grp .icon{width:34px;height:34px}
+.grp .icon svg{width:17px;height:17px}
+.grp .rule{flex:1 1 100%;height:1px;background:var(--line);margin:4px 0}
+.grp .btn.mini{flex:none;width:104px}
+
+/* --- whole interface a bit larger --- */
+html{zoom:1.15}
+body{min-height:calc(100vh / 1.15)}
+.stage{--img:min(calc(46vh / 1.15),400px)}
+
+/* --- concentric corners: panel radius = control radius + panel padding --- */
+.grp{--pad:16px;--r:4px;padding:var(--pad);border-radius:calc(var(--r) + var(--pad))}
+.grp .f input,.grp .btn,.grp .icon{border-radius:var(--r)}
+
+/* --- smaller "heating to" line --- */
+#meta{font-size:11.5px;letter-spacing:.02em;opacity:.8;margin-top:3px;min-height:16px}
+</style>
+</head>
+<body>
+<header>
+  <span class="brand"><img src="/static/mark.svg" alt=""><span>mirdain</span></span>
+  <span class="status"><span class="dot hide" id="dot"></span><span id="pill">Connecting…</span></span>
+</header>
+
+<div class="hide" id="banner">
+  <div id="bannerMsg"></div>
+  <div class="row gap hide" id="bannerBtns"><button class="btn pri" id="btnRestart">Restart firmware</button></div>
+</div>
+
+<section class="stage">
+  <div id="heat" aria-hidden="true"><i class="h1"></i><i class="h2"></i><i class="h3"></i></div>
+  <div id="temp"><span id="tempNum" class="muted">––</span><small>°C</small></div>
+  <div id="meta">&nbsp;</div>
+  <div class="bar">
+    <div class="grp">
+      <label class="f"><span>Target °C</span><input id="inTemp" type="number" inputmode="decimal"></label>
+      <button class="btn pri" id="btnSet">Heat</button>
+      <button class="icon" id="btnOff" title="Cool down" aria-label="Cool down, set target to 0">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7"/>
+            <path d="M9.5 3.8 12 6l2.5-2.2M9.5 20.2 12 18l2.5 2.200M3.6 10.3l3.2-.8-.9-3.2M20.4 13.7l-3.2.8.9 3.2M3.6 13.7l3.2.8-.9 3.2M20.4 10.3l-3.2-.8.9-3.2"/>
+          </svg>
+        </button>
+      <span class="rule"></span>
+      <label class="f"><span>Fan %</span><input id="setFan" type="number" inputmode="decimal" min="0" max="100" step="5"></label>
+      <label class="f"><span>PID</span><button class="btn mini" id="btnPidQuick" type="button">Tune</button></label>
+    </div>
+    <div class="grp">
+      <label class="f"><span>Length mm</span><input id="inLen" type="number" inputmode="decimal" value="50" min="1" max="1000"></label>
+      <label class="f"><span>Flow mm³/s</span><input id="inSpeed" type="number" inputmode="decimal" value="12" min="0.1" step="1"></label>
+      <button class="btn pri" id="btnExtrude">Extrude</button>
+      <button class="btn" id="btnRetract">Retract</button>
+      <span class="rule"></span>
+      <label class="f"><span>Motor A</span><input id="setCurrent" type="number" inputmode="decimal" min="0.3" max="1" step="0.05"></label>
+      <label class="f"><span>Pressure adv.</span><input id="setPA" type="number" inputmode="decimal" min="0" max="1" step="0.005"></label>
+    </div>
+  </div>
+  <div class="line hide" id="afterRow">
+    <span id="afterText"></span>
+    <label class="f"><span>Mark now at, mm</span><input id="inAfter" type="number" inputmode="decimal" min="0" step="0.01"></label>
+  </div>
+  <div id="extNote"></div>
+  <div id="result"></div>
+</section>
+
+<div class="hide" id="tools">
+  <button id="estop">Stop</button>
+  <input id="inBefore" type="number" style="display:none">
+  <div id="flow"></div>
+  <div id="presets"></div>
+  <div id="chartWrap"><canvas id="chart"></canvas></div>
+  <div class="toolbox">
+    <div class="tool hide" id="runsWrap">
+      <h3>Measured runs</h3>
+      <table>
+        <thead><tr><th>Temp</th><th>Speed</th><th>Asked</th><th>Moved</th><th>Target flow</th><th>Actual flow</th><th>Delivered</th></tr></thead>
+        <tbody id="runs"></tbody>
+      </table>
+      <div class="row gap">
+        <button class="btn" id="btnUseCal">Save last run as steps calibration</button>
+        <button class="btn" id="btnClear" style="margin-left:auto">Clear</button>
+      </div>
+    </div>
+    <div class="tool">
+      <h3>Temperature sensor</h3>
+      <div class="row">
+        <button class="btn" id="btnCheck">Check sensor</button>
+        <select id="calMethod"><option value="ambient">Room temperature °C</option><option value="resistor">Reference resistor Ω</option></select>
+        <input id="calValue" type="number" inputmode="decimal" step="0.1">
+        <button class="btn" id="btnCal">Calibrate</button>
+      </div>
+      <div class="out" id="sensorOut"></div>
+    </div>
+    <div class="tool">
+      <h3>PID tune</h3>
+      <div class="row">
+        <input id="pidTemp" type="number" value="220">
+        <button class="btn" id="btnPid">Run PID tune</button>
+        <span class="small muted" id="pidOut"></span>
+      </div>
+    </div>
+    <div class="tool">
+      <h3>Motor and filament sensor</h3>
+      <div class="row">
+        <button class="btn" id="btnMotF">Spin forward 5 mm</button>
+        <button class="btn" id="btnMotB">Spin back 5 mm</button>
+        <button class="btn" id="btnFlip">Reverse motor direction</button>
+        <button class="btn" id="btnFilFlip">Flip filament sensor</button>
+      </div>
+      <div class="out" id="motorOut"></div>
+    </div>
+    <div class="tool">
+      <h3>Console</h3>
+      <div id="log"></div>
+      <div class="row gap"><input id="gcode" placeholder="G-code, Enter to send" style="flex:1"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+var AREA = Math.PI * 1.75 * 1.75 / 4;   // mm2 of 1.75 mm filament
+var S = null, hist = [], lastTs = 0, lastLog = 0, serverUp = true, logLines = 0;
+function $(id){ return document.getElementById(id); }
+function num(id){ var v = parseFloat($(id).value); return isFinite(v) ? v : null; }
+function fmt(v, d){ return (typeof v === 'number' && isFinite(v)) ? v.toFixed(d) : '–'; }
+
+var toastTimer = null;
+function toast(text, bad){
+  var t = $('toast'); t.textContent = text; t.className = bad ? 'bad' : ''; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.style.display = 'none'; }, bad ? 7000 : 3500);
+}
+async function api(path, body, btn){
+  if (btn) btn.disabled = true;
+  try {
+    var r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {})});
+    var j = await r.json();
+    if (!j.ok) toast(j.error || 'That did not work.', true);
+    return j;
+  } catch (e) {
+    toast('Bench server is not answering.', true);
+    return {ok:false};
+  } finally { if (btn) btn.disabled = false; }
+}
+function stage(){ return !serverUp ? 'down' : (S ? S.bench.stage : 'loading'); }
+function isReady(){ return stage() === 'ready' && !(S && S.busy); }
+
+// ---------- polling ----------
+async function poll(){
+  try {
+    var r = await fetch('/api/state?since=' + lastTs + '&log_since=' + lastLog, {cache:'no-store'});
+    var j = await r.json();
+    if (!serverUp){ hist = []; }
+    serverUp = true; S = j;
+    for (var i = 0; i < j.history.length; i++){ hist.push(j.history[i]); lastTs = j.history[i][0]; }
+    if (hist.length > 900) hist.splice(0, hist.length - 900);
+    addLog(j.log);
+  } catch (e) {
+    serverUp = false; lastTs = 0; lastLog = 0;
+  }
+  render();
+}
+function addLog(entries){
+  var box = $('log'), stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
+  for (var i = 0; i < entries.length; i++){
+    var e = entries[i]; lastLog = Math.max(lastLog, e.id);
+    var d = new Date(e.ts * 1000), line = document.createElement('div');
+    line.className = e.kind;
+    line.textContent = d.toTimeString().slice(0, 8) + '  ' + (e.kind === 'cmd' ? '> ' : '') + e.text;
+    box.appendChild(line); logLines++;
+  }
+  while (logLines > 300 && box.firstChild){ box.removeChild(box.firstChild); logLines--; }
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+// ---------- render ----------
+var PILL = {ready:['ok','Connected'], starting:['wait','Starting…'], no_board:['bad','No board'], klippy_error:['bad','Error'],
+            shutdown:['bad','Shut down'], down:['bad','Bench server not running'], loading:['wait','Connecting…']};
+function render(){
+  var st = stage(), ready = isReady(), p = PILL[st] || PILL.loading, c = (S && S.config) || {};
+  $('dot').className = 'dot ' + p[0];
+  $('pill').textContent = p[1] + (S && S.bench.port && st === 'ready' ? '' : '');
+
+  var banner = $('banner'), msg = '';
+  if (st === 'down') msg = 'The bench server is not running. Start it again (Start Hotend Bench).';
+  else if (S && S.busy) msg = S.busy;
+  else if (S && (st === 'shutdown' || st === 'klippy_error')) msg = S.bench.message || p[1];
+  banner.classList.toggle('hide', !msg);
+  banner.classList.toggle('bad', st === 'shutdown' || st === 'klippy_error' || st === 'down');
+  $('bannerMsg').textContent = msg;
+  $('bannerBtns').classList.toggle('hide', !(st === 'shutdown' || st === 'klippy_error'));
+
+  document.querySelector('.stage').classList.toggle('heating', !!S && st === 'ready' && S.target > 0);
+  // Heat glow follows the real temperature, so the hot zone still shows hot while it cools.
+  var hotT = (S && st === 'ready' && typeof S.temp === 'number') ? S.temp : 0;
+  var heat = Math.max(0, Math.min(1, (hotT - 45) / 215));
+  if (S && st === 'ready' && S.target > 0) heat = Math.max(heat, .3);
+  $('heat').style.setProperty('--hr', Math.min(1, heat * 1.7).toFixed(3));
+  $('heat').style.setProperty('--hc', Math.max(0, (heat - .4) / .6).toFixed(3));
+  var t = S ? S.temp : null;
+  $('tempNum').textContent = (typeof t === 'number') ? t.toFixed(1) : '––';
+  $('tempNum').className = (typeof t === 'number') ? 'grad' : 'muted';
+  if (S && st === 'ready'){
+    $('meta').textContent = S.target > 0 ? 'heating to ' + fmt(S.target, 0) + ' °C' : '';
+  } else { $('meta').innerHTML = '&nbsp;'; }
+  var maxT = (c.max_temp || 350) - 10;
+  $('inTemp').max = maxT;
+  var pb = $('presets').querySelectorAll('button[data-t]');
+  for (var i = 0; i < pb.length; i++){
+    var v = +pb[i].dataset.t;
+    pb[i].disabled = !ready || v > maxT;
+    pb[i].classList.toggle('on', !!S && st === 'ready' && Math.round(S.target) === v);
+  }
+  $('btnSet').disabled = $('btnOff').disabled = !ready;
+  var quick = ['setFan','setCurrent','setPA','btnPidQuick'];
+  for (var q = 0; q < quick.length; q++) $(quick[q]).disabled = !ready;
+  if (typeof c.run_current === 'number') $('setCurrent').placeholder = (liveCurrent || c.run_current).toFixed(2);
+  $('setFan').placeholder = S && S.fans ? Math.round(S.fans.aux * 100) : '0';
+  $('setPA').placeholder = livePA === null ? '0' : String(livePA);
+
+  var speed = num('inSpeed');
+  $('flow').textContent = speed ? '= ' + (speed * AREA).toFixed(1) + ' mm³/s' : '';
+  var hot = !!(S && S.can_extrude);
+  $('btnExtrude').disabled = $('btnRetract').disabled = !(ready && hot);
+  var note = [];
+  if (ready && !hot) note.push('Heat above ' + fmt(c.min_extrude_temp || 170, 0) + ' °C to extrude.');
+  var fil = S && S.filament;
+  if (ready && fil && fil.configured && fil.detected !== null) note.push(fil.detected ? 'Filament sensor: filament detected.' : 'Filament sensor: no filament.');
+  $('extNote').textContent = note.join('  ');
+
+  var tools = ['btnCheck','btnCal','btnPid','btnMotF','btnMotB','btnFlip','btnFilFlip'];
+  for (var k = 0; k < tools.length; k++) $(tools[k]).disabled = !ready;
+  var pid = c.pid || {};
+  $('pidOut').textContent = (c.pid_tuned ? 'tuned' : 'not tuned yet') + ' · Kp ' + fmt(pid.kp, 2) + ' Ki ' + fmt(pid.ki, 2) + ' Kd ' + fmt(pid.kd, 2);
+  if (!$('sensorOut').dataset.touched){
+    $('sensorOut').textContent = (c.sensor_type || 'Sensor') + ', on-board resistor ' + fmt(c.pullup, 1) + ' Ω, ' +
+      (c.sensor_calibrated ? 'calibrated' + (c.sensor_cal && c.sensor_cal.when ? ' ' + c.sensor_cal.when : '') : 'not calibrated yet') + '.';
+  }
+  $('motorOut').textContent = 'Steps: rotation distance ' + fmt(c.rotation_distance, 5) + ', gear ratio ' + (c.gear_ratio || '–') +
+    ' · motor ' + fmt(c.run_current, 2) + ' A' + (fil && fil.configured ? '' : ' · filament sensor not loaded yet');
+  drawChart();
+}
+
+// ---------- chart ----------
+function drawChart(){
+  var cv = $('chart'), wrap = $('chartWrap'), dpr = window.devicePixelRatio || 1;
+  var W = wrap.clientWidth, H = wrap.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  var g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  var span = 300, now = S ? S.now : Date.now() / 1000, t0 = now - span, pts = [];
+  for (var i = 0; i < hist.length; i++) if (hist[i][0] >= t0) pts.push(hist[i]);
+  if (pts.length < 2) return;
+  var lo = Infinity, hi = -Infinity;
+  for (var k = 0; k < pts.length; k++){
+    lo = Math.min(lo, pts[k][1]); hi = Math.max(hi, pts[k][1]);
+    if (pts[k][2] > 0){ lo = Math.min(lo, pts[k][2]); hi = Math.max(hi, pts[k][2]); }
+  }
+  if (hi - lo < 10){ var mid = (hi + lo) / 2; lo = mid - 5; hi = mid + 5; }
+  function x(t){ return 1 + (t - t0) / span * (W - 2); }
+  function y(v){ return 3 + (1 - (v - lo) / (hi - lo)) * (H - 6); }
+  g.lineWidth = 1; g.strokeStyle = '#587180'; g.setLineDash([3, 4]); g.beginPath();
+  var drawing = false;
+  for (var a = 0; a < pts.length; a++){
+    if (pts[a][2] > 0){ if (drawing) g.lineTo(x(pts[a][0]), y(pts[a][2])); else { g.moveTo(x(pts[a][0]), y(pts[a][2])); drawing = true; } }
+    else drawing = false;
+  }
+  g.stroke(); g.setLineDash([]);
+  var grad = g.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, '#f18bd8'); grad.addColorStop(.48, '#ddbbdf'); grad.addColorStop(1, '#86b5de');
+  g.strokeStyle = grad; g.lineWidth = 2; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath();
+  for (var b = 0; b < pts.length; b++){ if (b) g.lineTo(x(pts[b][0]), y(pts[b][1])); else g.moveTo(x(pts[b][0]), y(pts[b][1])); }
+  g.stroke();
+}
+window.addEventListener('resize', drawChart);
+
+// ---------- actions ----------
+$('estop').addEventListener('click', async function(){
+  var j = await api('/api/estop', {}, null);
+  toast(j.ok ? 'Emergency stop sent. Heater and motor are off.' : 'Could not reach the bench. Switch off the 24 V supply now.', !j.ok);
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') return $('estop').click();
+  if ((e.key === 't' || e.key === 'T') && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !e.metaKey && !e.ctrlKey) $('tools').classList.toggle('hide');
+});
+$('btnRestart').addEventListener('click', function(){ api('/api/restart', {firmware:true}, this); });
+$('presets').addEventListener('click', function(e){
+  var b = e.target.closest('button[data-t]'); if (b) api('/api/temp', {target:+b.dataset.t}, b);
+});
+function setTemp(){ var v = num('inTemp'); if (v === null) return toast('Enter a temperature.', true); api('/api/temp', {target:v}, $('btnSet')); }
+$('btnSet').addEventListener('click', setTemp);
+$('btnOff').addEventListener('click', async function(){
+  var j = await api('/api/temp', {target:0}, this);
+  if (j.ok) $('inTemp').value = '0';
+});
+
+// ---------- quick settings: applied when you press Enter or leave the field ----------
+var liveCurrent = 0, livePA = null;
+function quickSet(id, lo, hi, send){
+  var el = $(id);
+  el.addEventListener('keydown', function(e){ if (e.key === 'Enter') el.blur(); });
+  el.addEventListener('change', async function(){
+    var v = num(id); if (v === null) return;
+    if (v < lo || v > hi){ el.value = ''; return toast('Use a value between ' + lo + ' and ' + hi + '.', true); }
+    var j = await send(v); el.value = '';
+    if (j && j.ok) render();
+  });
+}
+quickSet('setFan', 0, 100, async function(v){ var j = await api('/api/fan', {speed: v / 100}, null); if (j.ok) toast('Fan ' + v + ' %'); return j; });
+quickSet('setCurrent', 0.3, 1, async function(v){
+  var j = await api('/api/gcode', {script: 'SET_TMC_CURRENT STEPPER=extruder CURRENT=' + v.toFixed(2)}, null);
+  if (j.ok){ liveCurrent = v; toast('Motor current ' + v.toFixed(2) + ' A (until the next restart)'); } return j;
+});
+quickSet('setPA', 0, 1, async function(v){
+  var j = await api('/api/gcode', {script: 'SET_PRESSURE_ADVANCE ADVANCE=' + v}, null);
+  if (j.ok){ livePA = v; toast('Pressure advance ' + v); } return j;
+});
+$('btnPidQuick').addEventListener('click', async function(){
+  var target = num('inTemp') || (S && S.target > 0 ? S.target : 220);
+  if (!confirm('Run a PID tune at ' + Math.round(target) + ' °C? It takes 2 to 3 minutes and restarts Klipper when done.')) return;
+  var j = await api('/api/pid_tune', {target: target}, this);
+  if (j.ok) toast('PID tune started at ' + Math.round(target) + ' °C.');
+});
+$('inTemp').addEventListener('keydown', function(e){ if (e.key === 'Enter') setTemp(); });
+$('inSpeed').addEventListener('input', render);
+
+var pending = null;   // a move waiting for its "mark now at" reading
+async function move(sign, btn){
+  var mm = num('inLen'), flowRate = num('inSpeed'), before = num('inBefore');
+  if (!mm || mm <= 0) return toast('Enter a length.', true);
+  if (!flowRate || flowRate <= 0) return toast('Enter a flow rate.', true);
+  var speed = flowRate / AREA;                      // mm3/s of 1.75 mm filament -> mm/s
+  var maxFlow = ((S && S.config && S.config.max_e_velocity) || 50) * AREA;
+  if (flowRate > maxFlow) return toast('Flow can be at most ' + Math.floor(maxFlow) + ' mm³/s.', true);
+  if (sign > 0 && before !== null && before < mm) return toast('The mark is only ' + before + ' mm from the inlet, less than the ' + mm + ' mm move. Make a new mark further up.', true);
+  if (mm > 1000) return toast('Length can be at most 1000 mm.', true);
+  // The firmware takes at most 250 mm per move, so a long length is sent as back-to-back moves.
+  var j = {ok: true};
+  for (var left = mm; left > 0.0005 && j.ok; left -= 250){
+    j = await api('/api/extrude', {mm: sign * Math.min(250, left), speed: speed}, btn);
+  }
+  if (!j.ok) return;
+  if (sign < 0 || before === null){ if (sign < 0) cancelPending(); return; }
+  if (pending && pending.before === before){ pending.asked += mm; pending.secs += mm / speed; }
+  else pending = {before: before, asked: mm, secs: mm / speed, temp: S ? S.temp : null};
+  $('afterText').textContent = 'Moving ' + pending.asked + ' mm, about ' + Math.ceil(pending.secs) + ' s. When it stops:';
+  $('afterRow').classList.remove('hide'); $('inAfter').value = ''; $('inAfter').focus();
+}
+function cancelPending(){ pending = null; $('afterRow').classList.add('hide'); }
+$('btnExtrude').addEventListener('click', function(){ move(1, this); });
+$('btnRetract').addEventListener('click', function(){ move(-1, this); });
+
+// ---------- measured travel ----------
+var runs = [];
+try { runs = JSON.parse(localStorage.getItem('benchRuns') || '[]'); } catch (e) { runs = []; }
+function saveRuns(){ try { localStorage.setItem('benchRuns', JSON.stringify(runs)); } catch (e) {} }
+function drawRuns(){
+  var tb = $('runs'); tb.textContent = '';
+  for (var i = runs.length - 1; i >= 0; i--){
+    var r = runs[i], tr = document.createElement('tr');
+    var cells = [fmt(r.temp, 0) + ' °C', fmt(r.speed, 1) + ' mm/s', fmt(r.asked, 1) + ' mm', fmt(r.moved, 2) + ' mm',
+                 fmt(r.speed * AREA, 1) + ' mm³/s', fmt(r.speed * AREA * r.moved / r.asked, 1) + ' mm³/s', fmt(100 * r.moved / r.asked, 1) + ' %'];
+    for (var k = 0; k < cells.length; k++){ var td = document.createElement('td'); td.textContent = cells[k]; tr.appendChild(td); }
+    tb.appendChild(tr);
+  }
+  $('runsWrap').classList.toggle('hide', runs.length === 0);
+}
+function finishMove(){
+  if (!pending) return;
+  var after = num('inAfter');
+  if (after === null || after < 0) return toast('Enter where the mark is now.', true);
+  var moved = pending.before - after;
+  if (moved <= 0) return toast('The mark should be closer to the inlet than before (' + pending.before + ' mm).', true);
+  var asked = pending.asked, speed = asked / pending.secs, ratio = moved / asked, target = speed * AREA;
+  $('result').innerHTML = '';
+  var b = document.createElement('b'); b.textContent = (ratio * 100).toFixed(1) + ' %';
+  $('result').appendChild(b);
+  $('result').appendChild(document.createTextNode('delivered: moved ' + moved.toFixed(2) + ' of ' + asked + ' mm. Actual ' +
+    (speed * ratio).toFixed(2) + ' mm/s (' + (target * ratio).toFixed(1) + ' mm³/s) against a target of ' + speed.toFixed(2) + ' mm/s (' + target.toFixed(1) + ' mm³/s).'));
+  runs.push({temp: pending.temp, speed: speed, asked: asked, moved: moved});
+  if (runs.length > 30) runs.shift();
+  saveRuns(); drawRuns();
+  $('inBefore').value = after;          // the same mark is the start of the next run
+  cancelPending();
+}
+$('inAfter').addEventListener('keydown', function(e){ if (e.key === 'Enter') finishMove(); });
+$('inBefore').addEventListener('input', function(){ if (pending) cancelPending(); });
+$('btnClear').addEventListener('click', function(){ runs = []; saveRuns(); drawRuns(); $('result').textContent = ''; });
+$('btnUseCal').addEventListener('click', async function(){
+  var r = runs[runs.length - 1]; if (!r) return;
+  if (r.speed > 3 && !confirm('This run was at ' + r.speed + ' mm/s. Steps calibration should come from a slow run (2 mm/s or less), where nothing slips. Save it anyway?')) return;
+  var j = await api('/api/calibrate_esteps', {requested: r.asked, measured: r.moved}, this);
+  if (j.ok) toast(j.message || 'Steps calibration saved. Klipper is restarting.');
+});
+drawRuns();
+
+// ---------- setup and tools ----------
+$('btnCheck').addEventListener('click', async function(){
+  var out = $('sensorOut'); out.dataset.touched = '1'; out.textContent = 'Reading…';
+  var j = await api('/api/sensor_check', {}, this);
+  out.textContent = j.ok ? j.message : (j.error || '');
+});
+$('btnCal').addEventListener('click', async function(){
+  var v = num('calValue'), m = $('calMethod').value, out = $('sensorOut');
+  if (v === null) return toast(m === 'ambient' ? 'Enter the room temperature.' : 'Enter the resistor value.', true);
+  out.dataset.touched = '1'; out.textContent = 'Calibrating, about 10 seconds…';
+  var j = await api('/api/calibrate_sensor', m === 'ambient' ? {method:m, ambient_c:v} : {method:m, ohms:v}, this);
+  out.textContent = j.ok ? j.message : (j.error || '');
+});
+$('btnPid').addEventListener('click', async function(){
+  var j = await api('/api/pid_tune', {target: num('pidTemp') || 220}, this);
+  if (j.ok) toast('PID tune started. It takes 2 to 3 minutes.');
+});
+$('btnMotF').addEventListener('click', function(){ api('/api/motor_test', {mm:5, speed:5}, this); });
+$('btnMotB').addEventListener('click', function(){ api('/api/motor_test', {mm:-5, speed:5}, this); });
+$('btnFlip').addEventListener('click', async function(){ var j = await api('/api/flip_dir', {}, this); if (j.ok) toast(j.message || 'Motor direction reversed.'); });
+$('btnFilFlip').addEventListener('click', async function(){ var j = await api('/api/flip_filament_sensor', {}, this); if (j.ok) toast(j.message || 'Filament sensor flipped.'); });
+$('gcode').addEventListener('keydown', function(e){
+  if (e.key !== 'Enter' || !this.value.trim()) return;
+  api('/api/gcode', {script: this.value.trim()}, null); this.value = '';
+});
+
+poll(); setInterval(poll, 1000);
+</script>
+</body>
+</html>

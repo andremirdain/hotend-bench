@@ -1,0 +1,9 @@
+{
+  "sensor_cal": {
+    "when": "2026-12-10 17:50",
+    "method": "ambient",
+    "reference": "room temperature 22.0 C",
+    "pullup": 4705.1,
+    "correction_c": 0.3
+  }
+}

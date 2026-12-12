@@ -1,0 +1,12 @@
+# Fetched / created on first run by "Start Hotend Bench.command"
+/klipper/
+/klippy-env/
+
+# Runtime output
+/logs/
+# Rewritten at every start with this machine's USB port
+/config/mcu.cfg
+
+__pycache__/
+*.pyc
+.DS_Store
